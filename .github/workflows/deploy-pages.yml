@@ -1,9 +1,9 @@
-name: Deploy password reset page
+name: Deploy FABZORA Storefront
 on:
   push:
     branches: [ main ]
     paths:
-      - 'docs/**'
+      - 'storefront/**'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 permissions:
@@ -26,6 +26,6 @@ jobs:
           enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: storefront
       - id: deployment
         uses: actions/deploy-pages@v4
