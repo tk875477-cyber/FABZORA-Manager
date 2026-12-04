@@ -21,6 +21,13 @@ create table if not exists public.orders (
  items jsonb not null default '[]'::jsonb,
  created_at timestamptz not null default now()
 );
+-- Bring an existing products table up to date (CREATE TABLE IF NOT EXISTS does not add missing columns).
+alter table public.products add column if not exists stock_quantity integer not null default 0;
+alter table public.products add column if not exists active boolean not null default true;
+alter table public.products add column if not exists image_url text;
+alter table public.products add column if not exists category text;
+alter table public.products add column if not exists description text;
+
 alter table public.products enable row level security;
 alter table public.orders enable row level security;
 create policy "Admins manage products" on public.products for all to authenticated using (true) with check (true);
