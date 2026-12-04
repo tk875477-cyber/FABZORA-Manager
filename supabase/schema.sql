@@ -26,3 +26,21 @@ alter table public.orders enable row level security;
 create policy "Admins manage products" on public.products for all to authenticated using (true) with check (true);
 create policy "Admins manage orders" on public.orders for all to authenticated using (true) with check (true);
 create policy "Public read active products" on public.products for select to anon using (active = true);
+
+
+-- Public product image bucket. Admins can upload; storefront visitors can view.
+insert into storage.buckets (id, name, public)
+values ('product-images', 'product-images', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "Public can view product images" on storage.objects;
+create policy "Public can view product images"
+on storage.objects for select
+to anon, authenticated
+using (bucket_id = 'product-images');
+
+drop policy if exists "Admins upload product images" on storage.objects;
+create policy "Admins upload product images"
+on storage.objects for insert
+to authenticated
+with check (bucket_id = 'product-images');
