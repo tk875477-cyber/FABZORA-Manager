@@ -75,9 +75,9 @@
   });
 
   async function loadBanner() {
-    if (!window.db) { message("Supabase connection পাওয়া যায়নি।"); return; }
+    if (!db) { message("Supabase connection পাওয়া যায়নি।"); return; }
     $("currentBanner").textContent = "Loading current banner...";
-    const { data, error } = await window.db.from("store_settings")
+    const { data, error } = await db.from("store_settings")
       .select("banner_url,banner_width,banner_height,banner_path")
       .eq("id", "homepage").maybeSingle();
     if (error) {
@@ -97,7 +97,7 @@
   }
 
   async function saveBanner() {
-    if (!window.db) { message("Supabase connection পাওয়া যায়নি।"); return; }
+    if (!db) { message("Supabase connection পাওয়া যায়নি।"); return; }
     const file = $("bannerFile").files[0];
     if (!file || !selectedDimensions) { message("আগে Gallery থেকে একটি ছবি বেছে নাও।"); return; }
     const save = $("bannerSave");
@@ -106,11 +106,11 @@
     try {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-90) || "banner-image";
       const path = Date.now() + "-" + safeName;
-      const { error: uploadError } = await window.db.storage.from("banner-images")
+      const { error: uploadError } = await db.storage.from("banner-images")
         .upload(path, file, { cacheControl: "3600", contentType: file.type, upsert: false });
       if (uploadError) throw uploadError;
-      const { data: publicData } = window.db.storage.from("banner-images").getPublicUrl(path);
-      const { error: saveError } = await window.db.from("store_settings").upsert({
+      const { data: publicData } = db.storage.from("banner-images").getPublicUrl(path);
+      const { error: saveError } = await db.from("store_settings").upsert({
         id: "homepage",
         banner_url: publicData.publicUrl,
         banner_path: path,
@@ -130,18 +130,18 @@
   }
 
   async function deleteBanner() {
-    if (!window.db) { message("Supabase connection পাওয়া যায়নি।"); return; }
+    if (!db) { message("Supabase connection পাওয়া যায়নি।"); return; }
     if (!confirm("বর্তমান Homepage Banner মুছে ফেলবে?")) return;
     const del = $("bannerDelete");
     del.disabled = true;
     try {
-      const { error } = await window.db.from("store_settings").update({
+      const { error } = await db.from("store_settings").update({
         banner_url: null, banner_path: null, banner_width: null, banner_height: null,
         updated_at: new Date().toISOString()
       }).eq("id", "homepage");
       if (error) throw error;
       if (currentPath) {
-        const { error: removeError } = await window.db.storage.from("banner-images").remove([currentPath]);
+        const { error: removeError } = await db.storage.from("banner-images").remove([currentPath]);
         if (removeError) message("Banner setting cleared; old file cleanup failed: " + removeError.message);
         else message("Homepage banner removed.");
       } else message("Homepage banner removed.");
