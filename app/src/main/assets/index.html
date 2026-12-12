@@ -51,9 +51,52 @@ async function addProduct(){const n=pname.value.trim(),v=Number(price.value),q=N
 async function renderCategories(area){const r=await db.from("categories").select("*").order("name");if(r.error){area.innerHTML='<h2>Categories</h2><p>'+esc(r.error.message)+'</p><p class="muted">Run latest supabase/schema.sql first.</p>';return}area.innerHTML='<h2>Custom Categories</h2><input id="catName" placeholder="Category name"><input id="catImage" placeholder="Category image URL (optional)"><button onclick="createCategory()">Add Category</button><div id="categoriesList"></div>';categoriesList.innerHTML=(r.data||[]).map(c=>'<div class="item row"><b>'+esc(c.name)+'</b><button style="background:#c43c4b" onclick="removeCategory(\''+c.id+'\')">Remove</button></div>').join("")||"No categories yet."}
 async function createCategory(){const name=catName.value.trim(),image_url=catImage.value.trim()||null;if(!name)return;const r=await db.from("categories").insert({name,image_url});if(r.error)alert(r.error.message);else{await renderCategories(featurePage);await ensureSelectCategories()}}
 async function removeCategory(id){if(!confirm("Remove category?"))return;const r=await db.from("categories").delete().eq("id",id);if(r.error)alert(r.error.message);else{await renderCategories(featurePage);await ensureSelectCategories()}}
-async function renderCourier(area){area.innerHTML='<h2>Courier Automation</h2><p class="muted">Choose your courier account. API booking requires secure server-side API credentials; never paste private API keys into the APK.</p><select id="courierProvider"><option>Pathao</option><option>Carrybee</option></select><input id="courierStore" placeholder="Merchant / Store ID"><input id="courierNote" placeholder="Account note (optional)"><button onclick="saveCourierSettings()">Save Courier Account</button><p id="courierMsg" class="muted"></p><div id="courierAccounts"></div><h3>Order tracking</h3><p class="muted">Orders screen includes courier, tracking ID and tracking URL fields.</p>';const r=await db.from("courier_accounts").select("id,provider,merchant_id,note").order("provider");if(!r.error)courierAccounts.innerHTML=(r.data||[]).map(x=>'<div class="item row"><div><b>'+esc(x.provider)+'</b><p class="muted">'+esc(x.merchant_id||"")+'</p></div><button style="background:#c43c4b" onclick="removeCourierAccount(\''+x.id+'\')">Remove</button></div>').join("")||"No courier accounts saved."}
-async function saveCourierSettings(){const provider=courierProvider.value,merchant_id=courierStore.value.trim(),note=courierNote.value.trim();const r=await db.from("courier_accounts").upsert({provider,merchant_id,note,enabled:true},{onConflict:"provider"});courierMsg.textContent=r.error?r.error.message:"Account details saved. API booking automation needs secure server-side integration.";if(!r.error)renderCourier(featurePage)}
-async function removeCourierAccount(id){if(!confirm("Remove courier account?"))return;const r=await db.from("courier_accounts").delete().eq("id",id);if(r.error)alert(r.error.message);else renderCourier(featurePage)}
+async function renderCourier(area){
+ area.innerHTML='<h2>Courier API Connections</h2><p class="muted">Connect your own merchant API credentials. Credentials are sent to the secure server function and encrypted before storage; they are not saved in this APK.</p><label>Courier Provider</label><select id="courierProvider" onchange="drawCourierFields()"><option value="Pathao">Pathao</option><option value="Carrybee">Carrybee</option></select><div id="courierFields"></div><div class="row" style="flex-wrap:wrap"><button onclick="saveCourierApi()">Save & Connect</button><button style="background:#475569" onclick="testCourierApi()">Test Connection</button><button style="background:#b42332" onclick="disconnectCourierApi()">Disconnect</button></div><p id="courierMsg" class="muted" aria-live="polite"></p><div id="courierAccounts"></div><h3>Order tracking</h3><p class="muted">After connection is tested, booking and live tracking actions can use the connected courier account. Merchant account must have API access enabled.</p>';
+ drawCourierFields();await loadCourierApiStatus();
+}
+function drawCourierFields(){
+ const p=document.getElementById("courierProvider").value,box=document.getElementById("courierFields");
+ if(p==="Pathao")box.innerHTML='<label>Environment</label><select id="crEnv"><option value="production">Production</option><option value="sandbox">Sandbox</option></select><label>Client ID</label><input id="crClientId" autocomplete="off" placeholder="Pathao Client ID"><label>Client Secret</label><input id="crClientSecret" type="password" autocomplete="new-password" placeholder="Pathao Client Secret"><label>Merchant Login Email / Username</label><input id="crUsername" autocomplete="off" placeholder="Pathao merchant login"><label>Merchant Password</label><input id="crPassword" type="password" autocomplete="new-password" placeholder="Pathao merchant password"><label>Pickup Store ID</label><input id="crStoreId" placeholder="Pathao pickup store ID">';
+ else box.innerHTML='<label>Environment</label><select id="crEnv"><option value="production">Production</option><option value="sandbox">Sandbox</option></select><label>Client ID</label><input id="crClientId" autocomplete="off" placeholder="Carrybee Client ID"><label>Client Secret</label><input id="crClientSecret" type="password" autocomplete="new-password" placeholder="Carrybee Client Secret"><label>Client Context</label><input id="crContext" type="password" autocomplete="new-password" placeholder="Carrybee Client Context"><label>Pickup Store ID</label><input id="crStoreId" placeholder="Carrybee store ID">';
+}
+function readCourierCredentials(){
+ const p=courierProvider.value,c={environment:crEnv.value,client_id:crClientId.value.trim(),client_secret:crClientSecret.value.trim(),store_id:crStoreId.value.trim()};
+ if(p==="Pathao"){c.username=crUsername.value.trim();c.password=crPassword.value}
+ else c.client_context=crContext.value.trim();
+ return c;
+}
+async function callCourierFunction(action,credentials){
+ const {data,error}=await db.functions.invoke("courier-api",{body:{action,provider:courierProvider.value,credentials}});
+ if(error)throw new Error(error.message||"Courier backend function is not deployed.");
+ if(data&&data.error)throw new Error(data.error);
+ return data||{};
+}
+async function saveCourierApi(){
+ const msg=document.getElementById("courierMsg"),c=readCourierCredentials();
+ if(!c.client_id||!c.client_secret||!c.store_id||(courierProvider.value==="Pathao"&&(!c.username||!c.password))||(courierProvider.value==="Carrybee"&&!c.client_context)){msg.textContent="সব প্রয়োজনীয় API তথ্য পূরণ করুন।";return}
+ msg.textContent="Securely saving credentials...";
+ try{const r=await callCourierFunction("save",c);msg.textContent=r.message||"Credentials securely saved. Now press Test Connection.";await loadCourierApiStatus()}
+ catch(e){msg.textContent="Connection setup error: "+e.message}
+}
+async function testCourierApi(){
+ const msg=document.getElementById("courierMsg"),c=readCourierCredentials();
+ msg.textContent="Testing courier API...";
+ try{const r=await callCourierFunction("test",c);msg.textContent=r.message||"API connection successful.";await loadCourierApiStatus()}
+ catch(e){msg.textContent="Test failed: "+e.message}
+}
+async function disconnectCourierApi(){
+ if(!confirm("Disconnect this courier API?"))return;
+ const msg=document.getElementById("courierMsg");
+ try{const r=await callCourierFunction("disconnect",{});msg.textContent=r.message||"Courier disconnected.";await loadCourierApiStatus()}
+ catch(e){msg.textContent="Disconnect failed: "+e.message}
+}
+async function loadCourierApiStatus(){
+ const box=document.getElementById("courierAccounts");if(!box)return;
+ try{const {data,error}=await db.functions.invoke("courier-api",{body:{action:"status",provider:courierProvider.value}});
+ if(error)throw error;const x=data||{};box.innerHTML='<div class="item"><b>'+esc(courierProvider.value)+'</b><p class="muted">'+(x.connected?"Credentials saved":"Not connected")+' · '+(x.verified?"API verified":"Not tested")+'</p>'+(x.last_test_at?'<small>Last test: '+esc(x.last_test_at)+'</small>':'')+'</div>'}
+ catch(e){box.innerHTML='<p class="muted">Backend setup required before secure API status can load.</p>'}
+}
 async function renderWebsite(area){const r=await db.from("website_connections").select("*").order("created_at",{ascending:false});area.innerHTML='<h2>Website Connections</h2><input id="siteName" placeholder="Website name"><input id="siteUrl" placeholder="Website URL (https://...)"><button onclick="addWebsite()">Connect Website</button><p class="muted">This manages saved connections; DNS, publishing and live storefront sync need deployment integration.</p><div id="websiteList"></div>';if(r.error){websiteList.textContent=r.error.message;return}websiteList.innerHTML=(r.data||[]).map(w=>'<div class="item row"><div><b>'+esc(w.name)+'</b><p class="muted">'+esc(w.url)+'</p></div><button style="background:#c43c4b" onclick="removeWebsite(\''+w.id+'\')">Remove</button></div>').join("")||"No website connected."}
 async function addWebsite(){const name=siteName.value.trim(),url=siteUrl.value.trim();if(!name||!/^https?:\/\//i.test(url)){alert("Enter website name and a valid URL.");return}const r=await db.from("website_connections").insert({name,url});if(r.error)alert(r.error.message);else renderWebsite(featurePage)}
 async function removeWebsite(id){if(!confirm("Remove website connection?"))return;const r=await db.from("website_connections").delete().eq("id",id);if(r.error)alert(r.error.message);else renderWebsite(featurePage)}
