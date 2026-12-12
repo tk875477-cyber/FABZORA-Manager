@@ -89,3 +89,14 @@ create table if not exists public.courier_api_credentials (
   updated_at timestamptz not null default now()
 );
 alter table public.courier_api_credentials enable row level security;
+
+-- Explicit SQL privileges for the authenticated Manager app.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.categories to authenticated;
+drop policy if exists "Admins manage categories" on public.categories;
+create policy "Admins manage categories"
+  on public.categories
+  for all
+  to authenticated
+  using (true)
+  with check (true);
