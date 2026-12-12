@@ -4,12 +4,21 @@ android {
     namespace = "com.fabzora.manager"
     compileSdk = 35
     defaultConfig {
-        // Separate package avoids conflicts with the previous stuck installation.
         applicationId = "com.fabzora.manager2"
         minSdk = 23
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+    }
+    signingConfigs {
+        getByName("debug")
+    }
+    buildTypes {
+        getByName("release") {
+            // Sign release variant with Android's debug keystore for direct testing installs.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
