@@ -75,3 +75,17 @@ drop policy if exists "Public can read storefront settings" on public.storefront
 create policy "Public can read storefront settings" on public.storefront_settings for select to anon, authenticated using (true);
 drop policy if exists "Admins manage storefront settings" on public.storefront_settings;
 create policy "Admins manage storefront settings" on public.storefront_settings for all to authenticated using (true) with check (true);
+
+
+-- Encrypted courier API credentials are only accessed by the courier-api Edge Function
+-- using the Supabase service role. Do not add client-side SELECT/INSERT policies.
+create table if not exists public.courier_api_credentials (
+  provider text primary key check (provider in ('Pathao','Carrybee')),
+  encrypted_payload text not null,
+  iv text not null,
+  connected boolean not null default false,
+  verified boolean not null default false,
+  last_test_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table public.courier_api_credentials enable row level security;
