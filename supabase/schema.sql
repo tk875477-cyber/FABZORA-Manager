@@ -63,3 +63,15 @@ drop policy if exists "Admins manage courier accounts" on public.courier_account
 create policy "Admins manage courier accounts" on public.courier_accounts for all to authenticated using (true) with check (true);
 drop policy if exists "Admins manage website connections" on public.website_connections;
 create policy "Admins manage website connections" on public.website_connections for all to authenticated using (true) with check (true);
+
+-- Optional homepage cover image managed from the FABZORA Manager app
+create table if not exists public.storefront_settings (
+  key text primary key,
+  value text,
+  updated_at timestamptz not null default now()
+);
+alter table public.storefront_settings enable row level security;
+drop policy if exists "Public can read storefront settings" on public.storefront_settings;
+create policy "Public can read storefront settings" on public.storefront_settings for select to anon, authenticated using (true);
+drop policy if exists "Admins manage storefront settings" on public.storefront_settings;
+create policy "Admins manage storefront settings" on public.storefront_settings for all to authenticated using (true) with check (true);
