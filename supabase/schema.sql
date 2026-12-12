@@ -43,3 +43,20 @@ drop policy if exists "Public can view product images" on storage.objects;
 create policy "Public can view product images" on storage.objects for select to anon, authenticated using (bucket_id = 'product-images');
 drop policy if exists "Admins upload product images" on storage.objects;
 create policy "Admins upload product images" on storage.objects for insert to authenticated with check (bucket_id = 'product-images');
+
+-- Extended manager tables and order tracking
+create table if not exists public.categories (id uuid primary key default gen_random_uuid(), name text not null unique, image_url text, created_at timestamptz not null default now());
+create table if not exists public.courier_accounts (id uuid primary key default gen_random_uuid(), provider text not null unique check(provider in ('Pathao','Carrybee')), merchant_id text, note text, enabled boolean not null default true, created_at timestamptz not null default now());
+create table if not exists public.website_connections (id uuid primary key default gen_random_uuid(), name text not null, url text not null, created_at timestamptz not null default now());
+alter table public.orders add column if not exists courier text;
+alter table public.orders add column if not exists tracking_id text;
+alter table public.orders add column if not exists tracking_url text;
+alter table public.categories enable row level security;
+alter table public.courier_accounts enable row level security;
+alter table public.website_connections enable row level security;
+drop policy if exists "Admins manage categories" on public.categories;
+create policy "Admins manage categories" on public.categories for all to authenticated using (true) with check (true);
+drop policy if exists "Admins manage courier accounts" on public.courier_accounts;
+create policy "Admins manage courier accounts" on public.courier_accounts for all to authenticated using (true) with check (true);
+drop policy if exists "Admins manage website connections" on public.website_connections;
+create policy "Admins manage website connections" on public.website_connections for all to authenticated using (true) with check (true);
