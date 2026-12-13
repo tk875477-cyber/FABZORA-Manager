@@ -100,3 +100,12 @@ create policy "Admins manage categories"
   to authenticated
   using (true)
   with check (true);
+
+-- Explicit privileges required for public COD checkout and Manager order handling.
+grant usage on schema public to anon, authenticated;
+grant insert on table public.orders to anon;
+grant select, insert, update, delete on table public.orders to authenticated;
+grant select on table public.products to anon;
+grant select, insert, update, delete on table public.products to authenticated;
+grant select on table public.storefront_settings to anon;
+grant select, insert, update, delete on table public.storefront_settings to authenticated;
