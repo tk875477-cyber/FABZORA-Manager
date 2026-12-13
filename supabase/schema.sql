@@ -111,3 +111,25 @@ grant select on table public.products to anon;
 grant select, insert, update, delete on table public.products to authenticated;
 grant select on table public.storefront_settings to anon;
 grant select, insert, update, delete on table public.storefront_settings to authenticated;
+
+-- Keep legacy orders.total in sync with the current checkout total_amount field.
+alter table public.orders add column if not exists total numeric(12,2);
+create or replace function public.sync_order_total_columns()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.total_amount is null and new.total is not null then
+    new.total_amount := new.total;
+  elsif new.total is null and new.total_amount is not null then
+    new.total := new.total_amount;
+  elsif new.total is distinct from new.total_amount then
+    new.total := new.total_amount;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists sync_order_total_columns on public.orders;
+create trigger sync_order_total_columns
+before insert or update on public.orders
+for each row execute function public.sync_order_total_columns();
